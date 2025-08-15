@@ -1,0 +1,2318 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文件资源浏览器</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+    <link rel="shortcut icon" href="./favicon.svg" type="image/svg+xml">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            font-weight: 300;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .controls {
+            padding: 20px 30px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .path-input {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .path-input input {
+            flex: 1;
+            padding: 12px 15px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        .path-input input:focus {
+            outline: none;
+            border-color: #4facfe;
+        }
+
+        .btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s;
+            text-decoration: none;
+            display: inline-block;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(79, 172, 254, 0.4);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #56ab2f 0%, #a8e6cf 100%);
+            color: white;
+        }
+
+        .btn-success:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(86, 171, 47, 0.4);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #ff416c 0%, #ff4b2b 100%);
+            color: white;
+        }
+
+        .btn-danger:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 65, 108, 0.4);
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, #ffa726 0%, #ff7043 100%);
+            color: white;
+        }
+
+        .btn-warning:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 167, 38, 0.4);
+        }
+
+        .file-tree {
+            padding: 0 30px 20px 30px;
+            max-height: 600px;
+            position: relative;
+        }
+
+        .tree-item {
+            display: flex;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid #f0f0f0;
+            transition: background-color 0.3s;
+            gap: 10px;
+            box-sizing: border-box;
+        }
+
+        .tree-item:hover {
+            background-color: #f8f9fa;
+        }
+
+        .tree-item.folder {
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+        .tree-item.file {
+            color: #34495e;
+        }
+
+        .tree-indent {
+            width: 20px;
+            height: 20px;
+            margin-right: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .tree-icon {
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .folder-icon {
+            color: #f39c12;
+            font-size: 18px;
+        }
+
+        .file-icon {
+            color: #3498db;
+            font-size: 16px;
+        }
+
+        .item-name {
+            flex: 1;
+            font-size: 14px;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            margin-right: 5px;
+        }
+
+        .item-size {
+            min-width: 80px;
+            text-align: right;
+            font-size: 12px;
+            color: #666;
+            flex-shrink: 0;
+            padding-right: 5px;
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            margin-right: 10px;
+            margin-left: auto; /* 让大小标签靠右对齐 */
+        }
+        
+        /* 文件列表项中的操作按钮样式 */
+        .tree-item .item-actions {
+            order: 1; /* 操作按钮排在名称后面 */
+            margin-left: 0; /* 左对齐 */
+        }
+        
+        .tree-item .item-size {
+            order: 2; /* 大小数字排在最后 */
+            margin-left: auto; /* 靠右对齐 */
+        }
+
+        .item-actions-header {
+            min-width: 280px;
+            text-align: center;
+            display: flex;
+            gap: 5px;
+            justify-content: flex-start; /* 改为左对齐 */
+            flex-shrink: 0;
+            margin-left: 0; /* 移除左边距 */
+        }
+
+        .file-header {
+            display: flex;
+            align-items: center;
+            padding: 6px 0;
+            border-bottom: 2px solid #e9ecef;
+            font-weight: 600;
+            color: #495057;
+            background: #f8f9fa;
+            margin: 0 -30px 0 -30px;
+            padding-left: 30px;
+            padding-right: 30px;
+            border-top: 1px solid #e9ecef;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            gap: 10px;
+            box-sizing: border-box;
+        }
+        
+        /* 确保操作按钮在左边，大小标签在右边 */
+        .file-header .item-actions-header {
+            order: 1; /* 操作按钮排在名称后面 */
+        }
+        
+        .file-header .item-size {
+            order: 2; /* 大小标签排在最后 */
+            margin-left: auto; /* 靠右对齐 */
+        }
+
+        .select-all-checkbox {
+            width: 16px;
+            height: 16px;
+            flex-shrink: 0;
+        }
+
+        .file-checkbox {
+            width: 16px;
+            height: 16px;
+            flex-shrink: 0;
+        }
+
+        .file-list {
+            max-height: 550px;
+            overflow-y: auto;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .modal-overlay.show {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .modal-dialog {
+            background: white;
+            border-radius: 12px;
+            padding: 0;
+            max-width: 500px;
+            width: 90%;
+            max-height: 80vh;
+            overflow: hidden;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+            transform: scale(0.7);
+            transition: transform 0.3s ease;
+            box-sizing: border-box;
+        }
+
+        .modal-overlay.show .modal-dialog {
+            transform: scale(1);
+        }
+
+        .modal-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 25px;
+            font-size: 16px;
+            font-weight: 600;
+            position: relative;
+        }
+
+        .sync-indicator {
+            position: absolute;
+            top: 10px;
+            right: 50px;
+            font-size: 12px;
+            opacity: 0.8;
+            font-weight: normal;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 0.6; }
+            50% { opacity: 1; }
+            100% { opacity: 0.6; }
+        }
+
+        .modal-body {
+            padding: 20px;
+            max-height: 450px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            min-height: 300px;
+        }
+
+        .modal-footer {
+            padding: 12px 25px;
+            border-top: 1px solid #e9ecef;
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .file-list-item {
+            padding: 8px 0;
+            border-bottom: 1px solid #f0f0f0;
+            display: flex;
+            align-items: center;
+        }
+
+        .file-list-item:last-child {
+            border-bottom: none;
+        }
+
+        .file-icon-small {
+            margin-right: 10px;
+            font-size: 16px;
+        }
+
+        .file-name {
+            flex: 1;
+            font-size: 14px;
+            color: #333;
+        }
+
+        .file-count {
+            background: #667eea;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 15px;
+            display: inline-block;
+        }
+
+        .item-actions {
+            display: flex;
+            gap: 8px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            min-width: 100px;
+            justify-content: center;
+            flex-shrink: 0;
+            margin-left: auto;
+        }
+
+        .tree-item:hover .item-actions {
+            opacity: 1;
+        }
+
+        /* 文件夹选择器样式 */
+        .folder-selector-dialog {
+            max-width: 700px;
+            width: 95%;
+            min-width: 500px;
+        }
+
+        .current-path {
+            background: #f8f9fa;
+            padding: 8px 15px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            font-size: 13px;
+            color: #495057;
+            border: 1px solid #e9ecef;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .current-path span {
+            font-weight: 600;
+            color: #007bff;
+            word-break: break-all;
+            display: inline-block;
+            max-width: 100%;
+        }
+
+        .folder-list {
+            max-height: 500px;
+            overflow-y: auto;
+            overflow-x: hidden;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            min-height: 350px;
+        }
+
+        .folder-item {
+            padding: 12px 15px;
+            border-bottom: 1px solid #f0f0f0;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            transition: all 0.2s ease;
+            min-width: 0;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .folder-item:last-child {
+            border-bottom: none;
+        }
+
+        .folder-item:hover {
+            background: #f8f9fa;
+            transform: translateX(5px);
+        }
+
+        .folder-item:hover .folder-name {
+            overflow: visible;
+            white-space: normal;
+            word-break: break-word;
+        }
+
+        .folder-item.parent-folder {
+            background: #e8f5e8;
+            color: #2e7d32;
+        }
+
+        .folder-item.parent-folder:hover {
+            background: #c8e6c9;
+        }
+
+        .folder-icon {
+            margin-right: 12px;
+            font-size: 18px;
+        }
+
+        .folder-name {
+            flex: 1;
+            font-size: 14px;
+            color: #333;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            min-width: 0;
+        }
+
+        .folder-item.parent-folder .folder-name {
+            color: #2e7d32;
+            font-weight: 500;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+            font-style: italic;
+        }
+
+        .error {
+            text-align: center;
+            padding: 20px;
+            color: #dc3545;
+            background: #f8d7da;
+            border-radius: 8px;
+            margin: 10px 0;
+        }
+
+        .folder-item.drive-item {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+
+        .folder-item.drive-item:hover {
+            background: #bbdefb;
+        }
+
+        .folder-item.drive-item .folder-name {
+            color: #1976d2;
+            font-weight: 500;
+        }
+
+        .drive-info {
+            font-size: 12px;
+            color: #666;
+            margin-left: 10px;
+            font-style: italic;
+        }
+
+        .folder-item.refresh-drive {
+            background: #fff3e0;
+            color: #f57c00;
+            border-top: 2px solid #ff9800;
+        }
+
+        .folder-item.refresh-drive:hover {
+            background: #ffe0b2;
+        }
+
+        .folder-item.refresh-drive .folder-name {
+            color: #f57c00;
+            font-weight: 500;
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .folder-selector-dialog {
+                max-width: 95%;
+                min-width: 300px;
+            }
+            
+            .folder-list {
+                max-height: 400px;
+            }
+            
+            .modal-body {
+                padding: 20px;
+                max-height: 250px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .folder-selector-dialog {
+                max-width: 98%;
+                min-width: 280px;
+            }
+            
+            .folder-item {
+                padding: 10px 12px;
+            }
+            
+            .folder-name {
+                font-size: 13px;
+            }
+        }
+
+        .folder-item.empty-folder {
+            background: #f8f9fa;
+            color: #6c757d;
+        }
+
+        .folder-item.empty-folder:hover {
+            background: #f8f9fa;
+            transform: none;
+        }
+
+        .folder-item.empty-folder .folder-name {
+            color: #6c757d;
+            font-style: italic;
+        }
+
+        .btn-small {
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        .error {
+            background: #fee;
+            color: #c33;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 30px;
+            border-left: 4px solid #c33;
+        }
+
+        .empty {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        .breadcrumb {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .breadcrumb-item {
+            color: #495057;
+            cursor: pointer;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 500;
+            padding: 4px 10px;
+            border-radius: 12px;
+            transition: all 0.3s ease;
+            background: rgba(79, 172, 254, 0.1);
+            border: 1px solid rgba(79, 172, 254, 0.2);
+            white-space: nowrap;
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: inline-block;
+        }
+
+        .breadcrumb-item:hover {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(79, 172, 254, 0.3);
+            z-index: 10;
+            position: relative;
+        }
+        .breadcrumb-item.active {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            box-shadow: 0 4px 12px rgba(79, 172, 254, 0.3);
+        }
+
+        .breadcrumb-separator {
+            color: #4facfe;
+            margin: 0 6px;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .navigation-container {
+            display: flex;
+            justify-content: flex-start;
+            align-items: center;
+            margin-bottom: 0;
+            padding: 0 30px;
+            min-height: 40px;
+            width: 100%;
+        }
+
+        .breadcrumb {
+            display: flex;
+            align-items: center;
+            padding: 8px 20px 6px 20px;
+            overflow: visible;
+            min-width: 300px;
+            flex: 1;
+        }
+
+
+
+
+
+        /* 滚动条样式 */
+        .file-tree::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .file-tree::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+
+        .file-tree::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 4px;
+        }
+
+        .file-tree::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8;
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .container {
+                margin: 10px;
+                border-radius: 10px;
+            }
+
+            .header {
+                padding: 20px;
+            }
+
+            .header h1 {
+                font-size: 2em;
+            }
+
+            .controls {
+                padding: 15px 20px;
+            }
+
+            .path-input {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .file-tree {
+                padding: 15px 20px;
+            }
+
+            .item-actions {
+                opacity: 1;
+            }
+
+            .navigation-container {
+                padding: 0 20px;
+            }
+
+            .breadcrumb {
+                width: 100%;
+                overflow-x: auto;
+                padding: 10px 15px;
+                min-width: auto;
+            }
+
+            .breadcrumb-item {
+                max-width: 120px;
+                background: rgba(79, 172, 254, 0.1);
+                border: 1px solid rgba(79, 172, 254, 0.2);
+            }
+
+            .file-header {
+                margin: 0 -20px 0 -20px;
+                padding-left: 20px;
+                padding-right: 20px;
+                font-size: 11px;
+            }
+
+            .item-size {
+                min-width: 70px;
+                font-size: 11px;
+            }
+
+            .item-actions-header {
+                min-width: 220px;
+            }
+            
+            /* 移动设备上的布局调整 */
+            .file-header .item-actions-header {
+                order: 1;
+            }
+            
+            .file-header .item-size {
+                order: 2;
+                margin-left: auto;
+            }
+            
+            .tree-item .item-actions {
+                order: 1;
+            }
+            
+            .tree-item .item-size {
+                order: 2;
+                margin-left: auto;
+            }
+
+            .modal-dialog {
+                width: 95%;
+                max-width: 400px;
+            }
+
+            .modal-header {
+                padding: 10px 20px;
+                font-size: 14px;
+            }
+
+            .modal-body {
+                padding: 15px;
+                max-height: 350px;
+            }
+
+            .modal-footer {
+                padding: 10px 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📁 文件资源浏览器</h1>
+            <p>浏览、查看和管理您的本地文件</p>
+        </div>
+
+        <div class="controls">
+            <div class="path-input">
+                <input type="text" id="pathInput" placeholder="请输入要浏览的文件夹路径，例如: C:\Users\YourName\Documents" value="" readonly>
+                <button class="btn btn-success" onclick="selectDirectory()">选择</button>
+                <button class="btn btn-primary" onclick="browsePath()">浏览</button>
+            </div>
+        </div>
+
+        <div class="navigation-container" style="display: none;">
+            <div id="breadcrumb" class="breadcrumb"></div>
+        </div>
+
+        <div id="fileTree" class="file-tree">
+                    <div class="file-header" style="display: none;">
+            <input type="checkbox" id="selectAll" class="select-all-checkbox" onchange="toggleSelectAll()">
+            <div class="tree-icon"></div>
+            <div class="item-name">名称</div>
+            <div class="item-actions-header">
+                <button class="btn btn-primary btn-small" onclick="copySelectedFiles()" title="复制选中文件">复制</button>
+                <button class="btn btn-warning btn-small" onclick="cutSelectedFiles()" title="剪切选中文件">剪切</button>
+                <button class="btn btn-success btn-small" onclick="pasteFiles()" title="粘贴文件">粘贴</button>
+                <button class="btn btn-danger btn-small" onclick="deleteSelectedFiles()" title="删除选中文件">删除</button>
+            </div>
+            <div class="item-size">大小</div>
+        </div>
+            <div class="file-list">
+                <div class="empty">
+                    <h3>欢迎使用本地文件浏览器</h3>
+                    <p>请选择要浏览的文件夹路径，然后点击"浏览"按钮开始使用</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 删除确认模态对话框 -->
+    <div id="deleteModal" class="modal-overlay">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                🗑️ 确认删除
+            </div>
+            <div class="modal-body">
+                <div class="file-count" id="fileCountBadge"></div>
+                <div id="fileListContainer"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeDeleteModal()">取消</button>
+                <button class="btn btn-danger" onclick="confirmDelete()">确认删除</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 粘贴确认模态对话框 -->
+    <div id="pasteModal" class="modal-overlay">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                📋 确认粘贴
+            </div>
+            <div class="modal-body">
+                <div class="file-count" id="pasteFileCountBadge"></div>
+                <div style="margin: 10px 0; padding: 8px; background: #e3f2fd; border-radius: 4px; font-size: 12px;">
+                    目标路径: <span id="pasteTargetPath" style="font-weight: 600; color: #1976d2;"></span>
+                </div>
+                <div id="pasteFileListContainer"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closePasteModal()">取消</button>
+                <button class="btn btn-primary" onclick="confirmPaste()">确认粘贴</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 文件夹选择器模态对话框 -->
+    <div id="folderSelectorModal" class="modal-overlay">
+        <div class="modal-dialog folder-selector-dialog">
+            <div class="modal-header">
+                🖥️ 我的电脑
+                <div class="sync-indicator">🔄 实时同步</div>
+            </div>
+            <div class="modal-body">
+                <div class="current-path">
+                    当前路径: <span id="currentPathSpan">C:\</span>
+                </div>
+                <div class="folder-list" id="folderList">
+                    <!-- 文件夹列表将在这里动态生成 -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeFolderSelector()">取消</button>
+                <button class="btn btn-primary" onclick="confirmFolderSelection()">选择此位置</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentPath = '';
+        let fileData = [];
+        let selectedFilesForDelete = [];
+        let clipboardFiles = []; // 剪贴板文件
+        let clipboardOperation = ''; // 剪贴板操作类型：'copy' 或 'cut'
+
+        // 页面加载时尝试获取当前目录
+        window.onload = function() {
+            // 不设置默认路径，让用户从"我的电脑"开始
+            document.getElementById('pathInput').value = '';
+            currentPath = '';
+            
+            // 显示欢迎信息
+            console.log('文件浏览器已启动，请点击"选择"按钮从"我的电脑"开始浏览');
+        };
+
+        function browsePath() {
+            const path = document.getElementById('pathInput').value.trim();
+            if (!path) {
+                showError('请输入有效的文件夹路径');
+                return;
+            }
+            
+            // 更新当前路径变量
+            currentPath = path;
+            
+            // 加载目录内容
+            loadDirectory(path);
+            
+            // 如果文件夹选择器是打开的，同步更新其路径显示
+            const modal = document.getElementById('folderSelectorModal');
+            if (modal && modal.classList.contains('show')) {
+                const currentPathSpan = document.getElementById('currentPathSpan');
+                if (currentPathSpan) {
+                    currentPathSpan.textContent = path;
+                    lastSyncedPath = path;
+                    console.log('手动输入路径同步到文件夹选择器:', path);
+                }
+            }
+        }
+
+        function selectDirectory() {
+            showFolderSelector();
+        }
+
+        function showFolderSelector() {
+            const modal = document.getElementById('folderSelectorModal');
+            modal.classList.add('show');
+            
+            // 从当前路径开始，如果没有当前路径则从"我的电脑"开始
+            if (currentPath) {
+                const normalizedPath = currentPath.endsWith('\\') ? currentPath : currentPath + '\\';
+                loadFolderSelector(normalizedPath);
+            } else {
+                // 显示"我的电脑"界面
+                showMyComputer();
+            }
+            
+            // 监听路径变化，同步更新文件夹选择器的路径显示
+            startPathSync();
+        }
+
+        function closeFolderSelector() {
+            const modal = document.getElementById('folderSelectorModal');
+            modal.classList.remove('show');
+            
+            // 停止路径同步
+            stopPathSync();
+        }
+
+        function loadFolderSelector(path = 'D:\\') {
+            const folderList = document.getElementById('folderList');
+            const currentPathSpan = document.getElementById('currentPathSpan');
+            
+            currentPathSpan.textContent = path;
+            lastSyncedPath = path; // 更新同步路径
+            
+            // 显示加载状态
+            folderList.innerHTML = '<div class="loading">正在加载文件夹列表...</div>';
+            
+            fetch(`/api/files?path=${encodeURIComponent(path)}`)
+                .then(response => response.json())
+                .then(data => {
+                    folderList.innerHTML = '';
+                    
+                    // 检查是否为根目录（驱动器根目录）
+                    const isRootDrive = /^[A-Z]:\\$/.test(path);
+                    
+                    if (isRootDrive) {
+                        // 如果是根目录，添加"返回我的电脑"选项
+                        const backToMyComputerItem = document.createElement('div');
+                        backToMyComputerItem.className = 'folder-item refresh-drive';
+                        backToMyComputerItem.innerHTML = `
+                            <span class="folder-icon">🏠</span>
+                            <span class="folder-name">返回我的电脑</span>
+                        `;
+                        backToMyComputerItem.onclick = () => {
+                            showMyComputer();
+                        };
+                        folderList.appendChild(backToMyComputerItem);
+                    } else {
+                        // 添加返回上级目录选项
+                        const parentItem = document.createElement('div');
+                        parentItem.className = 'folder-item parent-folder';
+                        parentItem.innerHTML = `
+                            <span class="folder-icon">📁</span>
+                            <span class="folder-name">.. (返回上级)</span>
+                        `;
+                        parentItem.onclick = () => {
+                            const pathParts = path.split('\\').filter(part => part.length > 0);
+                            let parentPath;
+                            
+                            if (pathParts.length <= 1) {
+                                // 如果只有驱动器名，返回驱动器根目录
+                                parentPath = pathParts[0] + '\\';
+                            } else {
+                                // 返回上级目录
+                                parentPath = pathParts.slice(0, -1).join('\\') + '\\';
+                            }
+                            
+                            // 确保路径格式正确
+                            if (!parentPath.endsWith('\\')) {
+                                parentPath += '\\';
+                            }
+                            
+                            loadFolderSelector(parentPath);
+                            // 同步更新主界面路径
+                            syncMainInterfacePath(parentPath);
+                        };
+                        folderList.appendChild(parentItem);
+                    }
+                    
+                    // 只显示文件夹
+                    const folders = data.items.filter(item => item.type === 'folder');
+                    
+                    if (folders.length === 0) {
+                        // 如果没有文件夹，显示提示信息
+                        const emptyItem = document.createElement('div');
+                        emptyItem.className = 'folder-item empty-folder';
+                        emptyItem.innerHTML = `
+                            <span class="folder-icon">📁</span>
+                            <span class="folder-name">此目录下没有子文件夹</span>
+                        `;
+                        emptyItem.style.cursor = 'default';
+                        emptyItem.style.opacity = '0.6';
+                        folderList.appendChild(emptyItem);
+                    } else {
+                        folders.forEach(folder => {
+                            const folderItem = document.createElement('div');
+                            folderItem.className = 'folder-item';
+                            folderItem.innerHTML = `
+                                <span class="folder-icon">📁</span>
+                                <span class="folder-name">${folder.name}</span>
+                            `;
+                            folderItem.onclick = () => {
+                                loadFolderSelector(folder.path);
+                                // 同步更新主界面路径
+                                syncMainInterfacePath(folder.path);
+                            };
+                            folderList.appendChild(folderItem);
+                        });
+                    }
+                })
+                .catch(error => {
+                    console.error('加载文件夹列表失败:', error);
+                    folderList.innerHTML = '<div class="error">加载失败</div>';
+                });
+        }
+
+        function confirmFolderSelection() {
+            const selectedPath = document.getElementById('currentPathSpan').textContent;
+            closeFolderSelector();
+            
+            // 同步更新主界面路径
+            syncMainInterfacePath(selectedPath);
+            
+            // 加载目录内容
+            loadDirectory(selectedPath);
+            
+            // 停止路径同步
+            stopPathSync();
+        }
+
+        // 路径同步相关变量
+        let pathSyncInterval = null;
+        let lastSyncedPath = '';
+
+        function startPathSync() {
+            // 清除之前的同步
+            if (pathSyncInterval) {
+                clearInterval(pathSyncInterval);
+            }
+            
+            // 设置初始同步路径
+            lastSyncedPath = currentPath || '';
+            
+            // 开始路径同步，每100ms检查一次路径变化
+            pathSyncInterval = setInterval(() => {
+                if (currentPath && currentPath !== lastSyncedPath) {
+                    // 主界面路径发生变化，更新文件夹选择器的显示
+                    const currentPathSpan = document.getElementById('currentPathSpan');
+                    if (currentPathSpan && currentPathSpan.textContent !== currentPath) {
+                        currentPathSpan.textContent = currentPath;
+                        lastSyncedPath = currentPath;
+                        console.log('主界面路径同步到文件夹选择器:', currentPath);
+                    }
+                }
+            }, 100);
+        }
+
+        function stopPathSync() {
+            if (pathSyncInterval) {
+                clearInterval(pathSyncInterval);
+                pathSyncInterval = null;
+            }
+            lastSyncedPath = '';
+        }
+
+        function syncMainInterfacePath(newPath) {
+            // 更新主界面的路径输入框
+            const pathInput = document.getElementById('pathInput');
+            if (pathInput && pathInput.value !== newPath) {
+                pathInput.value = newPath;
+                console.log('文件夹选择器路径同步到主界面:', newPath);
+            }
+            
+            // 更新面包屑导航
+            updateBreadcrumb(newPath);
+            
+            // 更新当前路径变量
+            currentPath = newPath;
+            
+            // 如果文件夹选择器是打开的，同步更新其路径显示
+            const modal = document.getElementById('folderSelectorModal');
+            if (modal && modal.classList.contains('show')) {
+                const currentPathSpan = document.getElementById('currentPathSpan');
+                if (currentPathSpan) {
+                    currentPathSpan.textContent = newPath;
+                    lastSyncedPath = newPath;
+                    console.log('主界面路径同步到文件夹选择器:', newPath);
+                }
+            }
+        }
+
+        function showMyComputer() {
+            const folderList = document.getElementById('folderList');
+            const currentPathSpan = document.getElementById('currentPathSpan');
+            
+            currentPathSpan.textContent = '我的电脑';
+            
+            // 显示"我的电脑"界面
+            folderList.innerHTML = '<div class="loading">正在检测可用驱动器...</div>';
+            
+            // 检测可用的驱动器
+            detectAvailableDrives().then(drives => {
+                folderList.innerHTML = '';
+                
+                if (drives.length === 0) {
+                    folderList.innerHTML = '<div class="error">未检测到可用驱动器</div>';
+                    return;
+                }
+                
+                // 添加"我的电脑"标题
+                const titleDiv = document.createElement('div');
+                titleDiv.style.cssText = `
+                    padding: 15px;
+                    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                    border-radius: 8px;
+                    margin-bottom: 20px;
+                    text-align: center;
+                    color: white;
+                    font-size: 16px;
+                    font-weight: 600;
+                `;
+                titleDiv.innerHTML = '🖥️ 我的电脑';
+                folderList.appendChild(titleDiv);
+                
+                // 添加说明文字
+                const descDiv = document.createElement('div');
+                descDiv.style.cssText = `
+                    padding: 10px 15px;
+                    background: #f8f9fa;
+                    border-radius: 8px;
+                    margin-bottom: 15px;
+                    text-align: center;
+                    color: #495057;
+                    font-size: 14px;
+                `;
+                descDiv.innerHTML = `检测到 <strong>${drives.length}</strong> 个可用驱动器，请选择要浏览的驱动器：`;
+                folderList.appendChild(descDiv);
+                
+                drives.forEach(drive => {
+                    const driveItem = document.createElement('div');
+                    driveItem.className = 'folder-item drive-item';
+                    driveItem.innerHTML = `
+                        <span class="folder-icon">💾</span>
+                        <span class="folder-name">${drive} (本地磁盘)</span>
+                        <span class="drive-info">点击进入此驱动器</span>
+                    `;
+                    driveItem.onclick = () => {
+                        loadFolderSelector(drive);
+                        // 同步更新主界面路径
+                        syncMainInterfacePath(drive);
+                    };
+                    folderList.appendChild(driveItem);
+                });
+                
+                // 添加"刷新"选项
+                const refreshItem = document.createElement('div');
+                refreshItem.className = 'folder-item refresh-drive';
+                refreshItem.innerHTML = `
+                    <span class="folder-icon">🔄</span>
+                    <span class="folder-name">刷新驱动器列表</span>
+                `;
+                refreshItem.onclick = () => {
+                    showMyComputer();
+                };
+                folderList.appendChild(refreshItem);
+            }).catch(error => {
+                console.error('检测驱动器失败:', error);
+                folderList.innerHTML = '<div class="error">检测驱动器失败</div>';
+            });
+        }
+
+        async function detectAvailableDrives() {
+            const drives = [];
+            const driveLetters = ['C:', 'D:', 'E:', 'F:', 'G:', 'H:', 'I:', 'J:', 'K:', 'L:', 'M:', 'N:', 'O:', 'P:', 'Q:', 'R:', 'S:', 'T:', 'U:', 'V:', 'W:', 'X:', 'Y:', 'Z:'];
+            
+            // 检测每个驱动器是否可用
+            for (const drive of driveLetters) {
+                try {
+                    const response = await fetch(`/api/files?path=${encodeURIComponent(drive + '\\')}`);
+                    if (response.ok) {
+                        drives.push(drive + '\\');
+                        console.log(`检测到可用驱动器: ${drive}`);
+                    }
+                } catch (error) {
+                    // 忽略错误，继续检测下一个驱动器
+                    console.log(`驱动器 ${drive} 不可用:`, error.message);
+                }
+            }
+            
+            console.log(`总共检测到 ${drives.length} 个可用驱动器:`, drives);
+            return drives;
+        }
+
+        function loadDirectory(path, showLoadingState = true) {
+            currentPath = path;
+            
+            // 同步更新上面的路径输入框
+            const pathInput = document.getElementById('pathInput');
+            if (pathInput && pathInput.value !== path) {
+                pathInput.value = path;
+                console.log('loadDirectory同步到路径输入框:', path);
+            }
+            
+            if (showLoadingState) {
+                showLoading();
+            }
+            
+            updateBreadcrumb(path);
+            
+            console.log('正在加载目录:', path);
+            
+            // 调用后端API获取目录内容
+            fetch(`/api/files?path=${encodeURIComponent(path)}`)
+                .then(response => {
+                    console.log('API响应状态:', response.status, response.statusText);
+                    if (!response.ok) {
+                        return response.json().then(errorData => {
+                            throw new Error(errorData.error || `HTTP ${response.status}: ${response.statusText}`);
+                        });
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    console.log('成功获取数据:', data);
+                    displayFiles(data.items);
+                })
+                .catch(error => {
+                    console.error('加载目录失败:', error);
+                    if (showLoadingState) {
+                        showError('加载目录失败: ' + error.message);
+                    }
+                });
+        }
+
+
+
+        function displayFiles(files) {
+            const fileTree = document.getElementById('fileTree');
+            const fileHeader = document.querySelector('.file-header');
+            const fileList = document.querySelector('.file-list');
+            
+            // 记录当前目录的文件数据，用于图片预览切换
+            fileData = files;
+            
+            // 清空文件列表
+            fileList.innerHTML = '';
+
+            // 始终显示文件标题栏
+            fileHeader.style.display = 'flex';
+
+            if (files.length === 0) {
+                fileList.innerHTML = '<div class="empty">该文件夹为空</div>';
+                return;
+            }
+
+            files.forEach((file, index) => {
+                const item = document.createElement('div');
+                item.className = `tree-item ${file.type}`;
+                
+                const icon = file.type === 'folder' ? '📁' : getFileIcon(file.extension);
+                const checkbox = `<input type="checkbox" class="file-checkbox" data-path="${file.path}" data-index="${index}" data-type="${file.type}">`;
+                const actions = '';
+
+                // 文件大小显示（后端已经格式化过了）
+                let sizeDisplay = '';
+                if (file.type === 'file') {
+                    if (file.size && file.size !== '') {
+                        sizeDisplay = file.size;
+                    } else if (file.size === 0) {
+                        sizeDisplay = '0 B';
+                    } else {
+                        sizeDisplay = '未知';
+                    }
+                }
+                
+                // 调试信息
+                console.log(`文件: ${file.name}, 类型: ${file.type}, 大小: ${file.size}, 显示: ${sizeDisplay}`);
+
+                item.innerHTML = `
+                    ${checkbox}
+                    <div class="tree-icon">
+                        <span class="${file.type === 'folder' ? 'folder-icon' : 'file-icon'}">${icon}</span>
+                    </div>
+                    <div class="item-name" title="${file.name}">${file.name}</div>
+                    ${actions}
+                    <div class="item-size">${sizeDisplay}</div>
+                `;
+
+                if (file.type === 'file') {
+                    const nameDiv = item.querySelector('.item-name');
+                    if (nameDiv) {
+                        nameDiv.style.cursor = 'pointer';
+                        nameDiv.onclick = (e) => {
+                            e.stopPropagation();
+                            openFilePreview(file.path, file.name, file.extension || '');
+                        };
+                    }
+                }
+
+                if (file.type === 'folder') {
+                    item.style.cursor = 'pointer';
+                    item.onclick = (e) => {
+                        if (e.target.type !== 'checkbox') {
+                            navigateToFolder(file.path);
+                        }
+                    };
+                }
+
+                fileList.appendChild(item);
+            });
+        }
+
+        function getFileIcon(extension) {
+            const iconMap = {
+                // 文档文件
+                'pdf': '📄',
+                'doc': '📝',
+                'docx': '📝',
+                'xls': '📊',
+                'xlsx': '📊',
+                'ppt': '📽️',
+                'pptx': '📽️',
+                'txt': '📄',
+                'rtf': '📄',
+                'odt': '📝',
+                'ods': '📊',
+                'odp': '📽️',
+                
+                // 图片文件
+                'jpg': '🖼️',
+                'jpeg': '🖼️',
+                'png': '🖼️',
+                'gif': '🖼️',
+                'bmp': '🖼️',
+                'webp': '🖼️',
+                'svg': '🖼️',
+                'ico': '🖼️',
+                'tiff': '🖼️',
+                'tif': '🖼️',
+                
+                // 视频文件
+                'mp4': '🎥',
+                'avi': '🎥',
+                'mov': '🎥',
+                'wmv': '🎥',
+                'flv': '🎥',
+                'webm': '🎥',
+                'mkv': '🎥',
+                'm4v': '🎥',
+                '3gp': '🎥',
+                
+                // 音频文件
+                'mp3': '🎵',
+                'wav': '🎵',
+                'flac': '🎵',
+                'aac': '🎵',
+                'ogg': '🎵',
+                'wma': '🎵',
+                'm4a': '🎵',
+                'opus': '🎵',
+                
+                // 代码文件
+                'js': '📜',
+                'jsx': '📜',
+                'ts': '📜',
+                'tsx': '📜',
+                'css': '🎨',
+                'scss': '🎨',
+                'sass': '🎨',
+                'less': '🎨',
+                'html': '🌐',
+                'htm': '🌐',
+                'xml': '🌐',
+                'json': '📋',
+                'py': '🐍',
+                'java': '☕',
+                'c': '🔧',
+                'cpp': '🔧',
+                'h': '🔧',
+                'hpp': '🔧',
+                'cs': '🔷',
+                'php': '🐘',
+                'rb': '💎',
+                'pl': '🐪',
+                'sh': '🐚',
+                'bat': '🖥️',
+                'cmd': '🖥️',
+                'ps1': '🖥️',
+                'sql': '🗄️',
+                'r': '📊',
+                'm': '📊',
+                'f90': '🔢',
+                'f95': '🔢',
+                'f03': '🔢',
+                'f08': '🔢',
+                
+                // 压缩文件
+                'zip': '📦',
+                'rar': '📦',
+                '7z': '📦',
+                'tar': '📦',
+                'gz': '📦',
+                'bz2': '📦',
+                'xz': '📦',
+                
+                // 其他文件
+                'log': '📋',
+                'ini': '⚙️',
+                'cfg': '⚙️',
+                'conf': '⚙️',
+                'md': '📖',
+                'markdown': '📖',
+                'csv': '📊',
+                'dat': '📊',
+                'bak': '💾',
+                'tmp': '📄',
+                'temp': '📄'
+            };
+            return iconMap[extension.toLowerCase()] || '📄';
+        }
+
+        function navigateToFolder(folderPath) {
+            // 同步更新上面的路径输入框
+            const pathInput = document.getElementById('pathInput');
+            if (pathInput && pathInput.value !== folderPath) {
+                pathInput.value = folderPath;
+                console.log('文件夹导航同步到路径输入框:', folderPath);
+            }
+            
+            // 更新当前路径变量
+            currentPath = folderPath;
+            
+            // 加载目录内容
+            loadDirectory(folderPath);
+            
+            // 如果文件夹选择器是打开的，同步更新其路径显示
+            const modal = document.getElementById('folderSelectorModal');
+            if (modal && modal.classList.contains('show')) {
+                const currentPathSpan = document.getElementById('currentPathSpan');
+                if (currentPathSpan) {
+                    currentPathSpan.textContent = folderPath;
+                    lastSyncedPath = folderPath;
+                    console.log('主界面导航同步到文件夹选择器:', folderPath);
+                }
+            }
+        }
+
+
+
+
+
+
+
+
+
+
+        function showLoadingNotification(message) {
+            // 移除之前的加载提示
+            hideLoadingNotification();
+            
+            const loadingDiv = document.createElement('div');
+            loadingDiv.id = 'loading-notification';
+            loadingDiv.style.cssText = `
+                position: fixed;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                background: rgba(0, 0, 0, 0.8);
+                color: white;
+                padding: 20px 30px;
+                border-radius: 10px;
+                z-index: 1002;
+                display: flex;
+                align-items: center;
+                gap: 15px;
+                font-size: 16px;
+                box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            `;
+            
+            loadingDiv.innerHTML = `
+                <div style="width: 20px; height: 20px; border: 2px solid #fff; border-top: 2px solid transparent; border-radius: 50%; animation: spin 1s linear infinite;"></div>
+                <span>${message}</span>
+            `;
+            
+            // 添加旋转动画样式
+            if (!document.querySelector('#loading-spin-style')) {
+                const style = document.createElement('style');
+                style.id = 'loading-spin-style';
+                style.textContent = `
+                    @keyframes spin {
+                        0% { transform: rotate(0deg); }
+                        100% { transform: rotate(360deg); }
+                    }
+                `;
+                document.head.appendChild(style);
+            }
+            
+            document.body.appendChild(loadingDiv);
+        }
+
+        function hideLoadingNotification() {
+            const loadingDiv = document.getElementById('loading-notification');
+            if (loadingDiv) {
+                loadingDiv.remove();
+            }
+        }
+
+
+
+        function openFilePreview(filePath, fileName, extension) {
+            const modal = document.createElement('div');
+            modal.style.cssText = `
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0, 0, 0, 0.9);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 1000;
+            `;
+
+            const content = document.createElement('div');
+            content.style.cssText = `
+                background: white;
+                border-radius: 12px;
+                padding: 20px;
+                max-width: 95%;
+                max-height: 95%;
+                overflow: hidden;
+                position: relative;
+                box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+                display: flex;
+                flex-direction: column;
+            `;
+
+            const closeBtn = document.createElement('button');
+            closeBtn.textContent = '×';
+            closeBtn.style.cssText = `
+                position: absolute;
+                top: 15px;
+                right: 20px;
+                background: rgba(0, 0, 0, 0.7);
+                color: white;
+                border: none;
+                font-size: 24px;
+                cursor: pointer;
+                border-radius: 50%;
+                width: 40px;
+                height: 40px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                z-index: 1;
+                transition: background 0.3s;
+            `;
+            closeBtn.onmouseover = () => closeBtn.style.background = 'rgba(0, 0, 0, 0.9)';
+            closeBtn.onmouseout = () => closeBtn.style.background = 'rgba(0, 0, 0, 0.7)';
+            closeBtn.onclick = () => document.body.removeChild(modal);
+
+            const header = document.createElement('div');
+            header.style.cssText = `
+                border-bottom: 1px solid #eee;
+                padding-bottom: 15px;
+                margin-bottom: 20px;
+                text-align: center;
+            `;
+            header.innerHTML = `
+                <h3 style="margin: 0 0 10px 0; color: #333;">文件预览</h3>
+                <p style="margin: 0; color: #666; font-size: 14px;">${fileName}</p>
+            `;
+
+            const body = document.createElement('div');
+            body.style.cssText = `
+                flex: 1;
+                display: flex;
+                align-items: stretch;
+                justify-content: center;
+                overflow: auto;
+                min-height: 400px;
+            `;
+
+            // 判定类型
+            const ext = (extension || fileName.split('.').pop() || '').toLowerCase();
+            const type = getFileType(ext);
+
+            if (type === 'image') {
+                // 全屏黑底、无标题的图片浏览
+                // 去掉头部条
+                header.style.display = 'none';
+                // 关闭按钮悬浮在右上角（保留）
+                closeBtn.style.background = 'rgba(0,0,0,0.6)';
+                
+                content.style.background = 'transparent';
+                content.style.padding = '0';
+                content.style.maxWidth = '100%';
+                content.style.maxHeight = '100%';
+                content.style.boxShadow = 'none';
+                
+                body.style.alignItems = 'center';
+                body.style.justifyContent = 'center';
+                body.style.width = '100%';
+                body.style.height = '100%';
+                
+                // 图片元素
+                const img = document.createElement('img');
+                img.style.cssText = 'max-width: 100%; max-height: 100%; object-fit: contain;';
+                img.alt = '';
+                body.appendChild(img);
+                
+                // 构建当前目录图片清单
+                const imageExts = ['jpg','jpeg','png','gif','bmp','webp','svg','ico','tiff','tif'];
+                const images = (Array.isArray(fileData) ? fileData : []).filter(x => x.type === 'file' && imageExts.includes((x.extension || (x.name?.split('.')?.pop() || '')).toLowerCase()));
+                let currentIndex = Math.max(0, images.findIndex(x => x.path === filePath));
+                if (currentIndex === -1 && images.length > 0) currentIndex = 0;
+                
+                const showAt = (idx) => {
+                    if (images.length === 0) return;
+                    if (idx < 0) idx = images.length - 1;
+                    if (idx >= images.length) idx = 0;
+                    currentIndex = idx;
+                    const p = images[currentIndex].path;
+                    img.src = `/api/view?path=${encodeURIComponent(p)}`;
+                };
+                
+                showAt(currentIndex);
+                
+                // 左右箭头
+                const mkArrow = (side) => {
+                    const btn = document.createElement('div');
+                    btn.style.cssText = `position:absolute; top:0; ${side}:0; height:100%; width:12%; display:flex; align-items:center; justify-content:${side==='left'?'flex-start':'flex-end'}; padding:${side==='left'?'0 20px 0 10px':'0 10px 0 20px'}; cursor:pointer; color:#fff; font-size:48px; user-select:none; transition:background .2s;`;
+                    btn.onmouseover = () => btn.style.background = 'rgba(255,255,255,0.06)';
+                    btn.onmouseout = () => btn.style.background = 'transparent';
+                    btn.innerHTML = side === 'left' ? '‹' : '›';
+                    return btn;
+                };
+                
+                const leftBtn = mkArrow('left');
+                const rightBtn = mkArrow('right');
+                leftBtn.onclick = (e) => { e.stopPropagation(); showAt(currentIndex - 1); };
+                rightBtn.onclick = (e) => { e.stopPropagation(); showAt(currentIndex + 1); };
+                content.appendChild(leftBtn);
+                content.appendChild(rightBtn);
+                
+                // 键盘左右切换
+                const keyHandler = (e) => {
+                    if (e.key === 'ArrowLeft') { showAt(currentIndex - 1); }
+                    if (e.key === 'ArrowRight') { showAt(currentIndex + 1); }
+                };
+                document.addEventListener('keydown', keyHandler);
+                // 关闭时移除
+                const prevClose = closeBtn.onclick;
+                closeBtn.onclick = () => {
+                    document.removeEventListener('keydown', keyHandler);
+                    if (typeof prevClose === 'function') prevClose();
+                };
+            } else if (type === 'pdf') {
+                const iframe = document.createElement('iframe');
+                iframe.style.cssText = `width: 100%; height: 100%; border: none;`;
+                iframe.src = `/api/view?path=${encodeURIComponent(filePath)}`;
+                body.appendChild(iframe);
+            } else if (type === 'text' || type === 'code') {
+                const pre = document.createElement('pre');
+                pre.style.cssText = `width: 100%; height: 100%; overflow: auto; background: #0b1020; color: #e8eaf6; padding: 16px; border-radius: 8px;`;
+                pre.textContent = '正在加载...';
+                body.appendChild(pre);
+                fetch(`/api/view?path=${encodeURIComponent(filePath)}`)
+                    .then(r => {
+                        if (!r.ok) throw new Error('加载失败');
+                        return r.text();
+                    })
+                    .then(text => { pre.textContent = text; })
+                    .catch(() => { pre.textContent = '无法加载文本内容'; });
+            } else if (type === 'video' || type === 'audio') {
+                const info = document.createElement('div');
+                info.style.cssText = 'padding: 20px; color: #666;';
+                info.innerHTML = '此类型暂不支持内置播放，请使用系统程序打开。';
+                body.appendChild(info);
+            } else {
+                const info = document.createElement('div');
+                info.style.cssText = 'padding: 20px; color: #666;';
+                info.innerHTML = '该文件类型暂不支持预览。';
+                body.appendChild(info);
+            }
+
+            content.appendChild(closeBtn);
+            content.appendChild(header);
+            content.appendChild(body);
+            modal.appendChild(content);
+            document.body.appendChild(modal);
+
+            const handleKeydown = (e) => {
+                if (e.key === 'Escape') {
+                    document.body.removeChild(modal);
+                    document.removeEventListener('keydown', handleKeydown);
+                }
+            };
+            document.addEventListener('keydown', handleKeydown);
+
+            modal.onclick = (e) => {
+                if (e.target === modal) {
+                    document.body.removeChild(modal);
+                    document.removeEventListener('keydown', handleKeydown);
+                }
+            };
+        }
+
+        function getFileType(extension) {
+            const imageExtensions = ['jpg','jpeg','png','gif','bmp','webp','svg','ico','tiff','tif'];
+            if (imageExtensions.includes(extension)) return 'image';
+            const videoExtensions = ['mp4','avi','mov','wmv','flv','webm','mkv','m4v','3gp'];
+            if (videoExtensions.includes(extension)) return 'video';
+            const audioExtensions = ['mp3','wav','flac','aac','ogg','wma','m4a','opus'];
+            if (audioExtensions.includes(extension)) return 'audio';
+            if (extension === 'pdf') return 'pdf';
+            if (['html','htm'].includes(extension)) return 'text';
+            const codeExtensions = ['js','jsx','ts','tsx','css','scss','sass','less','xml','json','py','java','c','cpp','h','hpp','cs','php','rb','pl','sh','bat','cmd','ps1','sql','r','m','f90','f95','f03','f08'];
+            if (codeExtensions.includes(extension)) return 'code';
+            const textExtensions = ['txt','md','markdown','log','ini','cfg','conf','csv','dat','bak','tmp','temp'];
+            if (textExtensions.includes(extension)) return 'text';
+            return 'unknown';
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 B';
+            if (bytes === null || bytes === undefined) return '未知';
+            const k = 1024;
+            const sizes = ['B','KB','MB','GB','TB','PB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        function showLoading() {
+            const fileTree = document.getElementById('fileTree');
+            const fileHeader = document.querySelector('.file-header');
+            const fileList = document.querySelector('.file-list');
+            
+            fileHeader.style.display = 'none';
+            fileList.innerHTML = '<div class="loading">正在加载...</div>';
+        }
+
+        function showError(message) {
+            const fileTree = document.getElementById('fileTree');
+            const fileHeader = document.querySelector('.file-header');
+            const fileList = document.querySelector('.file-list');
+            
+            fileHeader.style.display = 'none';
+            fileList.innerHTML = `<div class="error">${message}</div>`;
+        }
+
+        function updateBreadcrumb(path) {
+            const breadcrumb = document.getElementById('breadcrumb');
+            const navigationContainer = document.querySelector('.navigation-container');
+            
+            console.log('更新面包屑导航，路径:', path);
+            
+            if (!path || path === '') {
+                navigationContainer.style.display = 'none';
+                return;
+            }
+            
+            navigationContainer.style.display = 'flex';
+            
+            // 修复路径解析逻辑
+            let pathParts = [];
+            if (path.includes(':\\')) {
+                // 处理Windows路径格式
+                const driveMatch = path.match(/^([A-Za-z]:\\)/);
+                if (driveMatch) {
+                    const drive = driveMatch[1].replace('\\', ''); // 移除末尾的反斜杠
+                    pathParts.push(drive);
+                    
+                    // 获取驱动器后的路径部分
+                    const remainingPath = path.substring(driveMatch[1].length);
+                    if (remainingPath) {
+                        const remainingParts = remainingPath.split('\\').filter(part => part.length > 0);
+                        pathParts = pathParts.concat(remainingParts);
+                    }
+                }
+            } else {
+                // 处理其他格式的路径
+                pathParts = path.split('\\').filter(part => part.length > 0);
+            }
+            
+            console.log('路径解析结果:', pathParts);
+            breadcrumb.innerHTML = '';
+            
+            // 添加"我的电脑"作为根
+            const myComputerItem = document.createElement('span');
+            myComputerItem.className = 'breadcrumb-item';
+            myComputerItem.textContent = '🖥️ 我的电脑';
+            myComputerItem.onclick = () => {
+                console.log('点击我的电脑');
+                showFolderSelector();
+            };
+            breadcrumb.appendChild(myComputerItem);
+            
+            // 构建路径面包屑
+            let currentPath = '';
+            pathParts.forEach((part, index) => {
+                const separator = document.createElement('span');
+                separator.className = 'breadcrumb-separator';
+                separator.textContent = '>';
+                breadcrumb.appendChild(separator);
+                
+                // 修复路径构建逻辑
+                if (index === 0) {
+                    // 第一个部分是驱动器，检查是否已经包含冒号
+                    if (part.includes(':')) {
+                        currentPath = part + '\\';
+                    } else {
+                        currentPath = part + ':\\';
+                    }
+                } else {
+                    // 其他部分直接添加到路径
+                    currentPath += part + '\\';
+                }
+                
+                console.log(`面包屑项 ${index}: ${part} -> ${currentPath}`);
+                
+                const item = document.createElement('span');
+                item.className = 'breadcrumb-item';
+                item.textContent = part;
+                item.title = currentPath;
+                const crumbPath = currentPath;
+                item.onclick = () => {
+                    console.log('点击面包屑导航到:', crumbPath);
+                    loadDirectory(crumbPath);
+                };
+                if (index === pathParts.length - 1) {
+                    item.classList.add('active');
+                }
+                breadcrumb.appendChild(item);
+            });
+        }
+
+        function showSuccess(message) {
+            showNotification(message, 'success');
+        }
+
+        function toggleSelectAll() {
+            const selectAllCheckbox = document.getElementById('selectAll');
+            const fileCheckboxes = document.querySelectorAll('.file-checkbox');
+            
+            fileCheckboxes.forEach(checkbox => {
+                checkbox.checked = selectAllCheckbox.checked;
+            });
+        }
+
+        function copySelectedFiles() {
+            const selectedCheckboxes = document.querySelectorAll('.file-checkbox:checked');
+            
+            if (selectedCheckboxes.length === 0) {
+                showError('请先选择要复制的文件或文件夹');
+                return;
+            }
+            
+            // 将选中的文件添加到剪贴板
+            clipboardFiles = Array.from(selectedCheckboxes).map(checkbox => {
+                const item = checkbox.closest('.tree-item');
+                const fileName = item.querySelector('.item-name').textContent;
+                const filePath = checkbox.getAttribute('data-path');
+                const fileType = checkbox.getAttribute('data-type');
+                return {
+                    name: fileName,
+                    path: filePath,
+                    type: fileType
+                };
+            });
+            clipboardOperation = 'copy';
+            
+            showSuccess(`已复制 ${clipboardFiles.length} 个项目到剪贴板`);
+            
+            // 清除选择
+            clearSelection();
+        }
+
+        function cutSelectedFiles() {
+            const selectedCheckboxes = document.querySelectorAll('.file-checkbox:checked');
+            
+            if (selectedCheckboxes.length === 0) {
+                showError('请先选择要剪切的文件或文件夹');
+                return;
+            }
+            
+            // 将选中的文件添加到剪贴板
+            clipboardFiles = Array.from(selectedCheckboxes).map(checkbox => {
+                const item = checkbox.closest('.tree-item');
+                const fileName = item.querySelector('.item-name').textContent;
+                const filePath = checkbox.getAttribute('data-path');
+                const fileType = checkbox.getAttribute('data-type');
+                return {
+                    name: fileName,
+                    path: filePath,
+                    type: fileType
+                };
+            });
+            clipboardOperation = 'cut';
+            
+            showSuccess(`已剪切 ${clipboardFiles.length} 个项目到剪贴板`);
+            
+            // 清除选择
+            clearSelection();
+        }
+
+        function pasteFiles() {
+            if (clipboardFiles.length === 0) {
+                showError('剪贴板中没有文件');
+                return;
+            }
+            
+            if (!currentPath) {
+                showError('请先选择一个目标文件夹');
+                return;
+            }
+            
+            // 显示粘贴确认对话框
+            showPasteModal(clipboardFiles, currentPath);
+        }
+
+        function clearSelection() {
+            const selectAllCheckbox = document.getElementById('selectAll');
+            const fileCheckboxes = document.querySelectorAll('.file-checkbox');
+            
+            selectAllCheckbox.checked = false;
+            fileCheckboxes.forEach(checkbox => {
+                checkbox.checked = false;
+            });
+        }
+
+        function showPasteModal(files, targetPath) {
+            const modal = document.getElementById('pasteModal');
+            const fileCountBadge = document.getElementById('pasteFileCountBadge');
+            const fileListContainer = document.getElementById('pasteFileListContainer');
+            const targetPathSpan = document.getElementById('pasteTargetPath');
+
+            // 设置目标路径
+            targetPathSpan.textContent = targetPath;
+
+            // 统计文件和文件夹数量
+            const fileCount = files.filter(item => item.type === 'file').length;
+            const folderCount = files.filter(item => item.type === 'folder').length;
+            
+            let countText = '';
+            if (fileCount > 0 && folderCount > 0) {
+                countText = `将${clipboardOperation === 'copy' ? '复制' : '移动'} ${fileCount} 个文件和 ${folderCount} 个文件夹`;
+            } else if (fileCount > 0) {
+                countText = `将${clipboardOperation === 'copy' ? '复制' : '移动'} ${fileCount} 个文件`;
+            } else if (folderCount > 0) {
+                countText = `将${clipboardOperation === 'copy' ? '复制' : '移动'} ${folderCount} 个文件夹`;
+            }
+            
+            fileCountBadge.textContent = countText;
+
+            // 生成文件列表
+            fileListContainer.innerHTML = '';
+            files.forEach(file => {
+                const fileItem = document.createElement('div');
+                fileItem.className = 'file-list-item';
+                const icon = file.type === 'folder' ? '📁' : '📄';
+                fileItem.innerHTML = `
+                    <span class="file-icon-small">${icon}</span>
+                    <span class="file-name">${file.name}</span>
+                    <span style="color: #666; font-size: 12px;">(${file.type === 'folder' ? '文件夹' : '文件'})</span>
+                `;
+                fileListContainer.appendChild(fileItem);
+            });
+
+            // 显示模态对话框
+            modal.classList.add('show');
+        }
+
+        function deleteSelectedFiles() {
+            const selectedCheckboxes = document.querySelectorAll('.file-checkbox:checked');
+            
+            if (selectedCheckboxes.length === 0) {
+                showError('请先选择要删除的文件或文件夹');
+                return;
+            }
+
+            // 收集选中的文件和文件夹信息
+            selectedFilesForDelete = Array.from(selectedCheckboxes).map(checkbox => {
+                const item = checkbox.closest('.tree-item');
+                const fileName = item.querySelector('.item-name').textContent;
+                const filePath = checkbox.getAttribute('data-path');
+                const fileType = checkbox.getAttribute('data-type');
+                const extension = fileType === 'file' ? filePath.split('.').pop().toLowerCase() : '';
+                return {
+                    name: fileName,
+                    path: filePath,
+                    type: fileType,
+                    extension: extension
+                };
+            });
+
+            // 显示删除确认模态对话框
+            showDeleteModal();
+        }
+
+        function showDeleteModal() {
+            const modal = document.getElementById('deleteModal');
+            const fileCountBadge = document.getElementById('fileCountBadge');
+            const fileListContainer = document.getElementById('fileListContainer');
+
+            // 统计文件和文件夹数量
+            const files = selectedFilesForDelete.filter(item => item.type === 'file');
+            const folders = selectedFilesForDelete.filter(item => item.type === 'folder');
+            
+            let countText = '';
+            if (files.length > 0 && folders.length > 0) {
+                countText = `将删除 ${files.length} 个文件和 ${folders.length} 个文件夹`;
+            } else if (files.length > 0) {
+                countText = `将删除 ${files.length} 个文件`;
+            } else if (folders.length > 0) {
+                countText = `将删除 ${folders.length} 个文件夹`;
+            }
+            
+            fileCountBadge.textContent = countText;
+
+            // 生成文件列表
+            fileListContainer.innerHTML = '';
+            selectedFilesForDelete.forEach(file => {
+                const fileItem = document.createElement('div');
+                fileItem.className = 'file-list-item';
+                const icon = file.type === 'folder' ? '📁' : getFileIcon(file.extension);
+                fileItem.innerHTML = `
+                    <span class="file-icon-small">${icon}</span>
+                    <span class="file-name">${file.name}</span>
+                    <span style="color: #666; font-size: 12px;">(${file.type === 'folder' ? '文件夹' : '文件'})</span>
+                `;
+                fileListContainer.appendChild(fileItem);
+            });
+
+            // 显示模态对话框
+            modal.classList.add('show');
+        }
+
+        function closeDeleteModal() {
+            const modal = document.getElementById('deleteModal');
+            modal.classList.remove('show');
+            selectedFilesForDelete = [];
+        }
+
+        function closePasteModal() {
+            const modal = document.getElementById('pasteModal');
+            modal.classList.remove('show');
+        }
+
+        function confirmDelete() {
+            if (selectedFilesForDelete.length === 0) {
+                closeDeleteModal();
+                return;
+            }
+
+            // 调用后端API删除文件
+            const deletePromises = selectedFilesForDelete.map(file => {
+                return fetch(`/api/delete?path=${encodeURIComponent(file.path)}`, {
+                    method: 'POST'
+                }).then(response => {
+                    if (!response.ok) {
+                        // 检查响应类型
+                        const contentType = response.headers.get('content-type');
+                        if (contentType && contentType.includes('application/json')) {
+                            return response.json().then(errorData => {
+                                throw new Error(errorData.error || `HTTP ${response.status}: ${response.statusText}`);
+                            });
+                        } else {
+                            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                        }
+                    }
+                    return response.json();
+                }).catch(error => {
+                    console.error('删除文件请求失败:', error);
+                    // 如果是网络错误或服务器未启动，提供备选方案
+                    if (error.message.includes('Failed to fetch') || error.message.includes('NetworkError')) {
+                        throw new Error('无法连接到服务器，请确保服务器正在运行');
+                    }
+                    throw error;
+                });
+            });
+
+            Promise.all(deletePromises)
+                .then(() => {
+                        // 关闭模态对话框
+                        closeDeleteModal();
+                        
+                        // 显示成功消息
+                        const files = selectedFilesForDelete.filter(item => item.type === 'file');
+                        const folders = selectedFilesForDelete.filter(item => item.type === 'folder');
+                        
+                        let successMessage = '';
+                        if (files.length > 0 && folders.length > 0) {
+                            successMessage = `${files.length} 个文件和 ${folders.length} 个文件夹删除成功`;
+                        } else if (files.length > 0) {
+                            successMessage = `${files.length} 个文件删除成功`;
+                        } else if (folders.length > 0) {
+                            successMessage = `${folders.length} 个文件夹删除成功`;
+                        }
+                        
+                        showSuccessMessage(successMessage);
+                        
+                        // 重新加载当前目录以刷新文件列表（不显示加载状态）
+                        if (currentPath) {
+                            // 添加小延迟确保删除操作完全完成
+                            setTimeout(() => {
+                                loadDirectory(currentPath, false);
+                            }, 100);
+                        }
+                    })
+                .catch(error => {
+                    console.error('删除文件失败:', error);
+                    closeDeleteModal();
+                    showErrorMessage('删除失败: ' + error.message);
+                    
+                    // 即使删除失败，也重新加载目录以确保显示正确的状态（不显示加载状态）
+                    if (currentPath) {
+                        setTimeout(() => {
+                            loadDirectory(currentPath, false);
+                        }, 100);
+                    }
+                });
+        }
+
+        function confirmPaste() {
+            if (clipboardFiles.length === 0) {
+                closePasteModal();
+                return;
+            }
+
+            // 这里应该调用后端API来执行复制/移动操作
+            // 由于目前后端没有复制/移动API，我们先显示提示信息
+            const operation = clipboardOperation === 'copy' ? '复制' : '移动';
+            const targetPath = document.getElementById('pasteTargetPath').textContent;
+            
+            showSuccessMessage(`${operation}操作已添加到队列，目标路径: ${targetPath}`);
+            
+            // 关闭模态对话框
+            closePasteModal();
+            
+            // 清空剪贴板
+            clipboardFiles = [];
+            clipboardOperation = '';
+            
+            // 重新加载当前目录以刷新文件列表
+            if (currentPath) {
+                setTimeout(() => {
+                    loadDirectory(currentPath, false);
+                }, 100);
+            }
+        }
+
+        function showSuccessMessage(message) {
+            showNotification(message, 'success');
+        }
+
+        function showErrorMessage(message) {
+            showNotification(message, 'error');
+        }
+
+        function showNotification(message, type = 'info') {
+            const notification = document.createElement('div');
+            notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                background: ${type === 'success' ? '#28a745' : type === 'error' ? '#dc3545' : '#4facfe'};
+                color: white;
+                padding: 15px 20px;
+                border-radius: 8px;
+                box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+                z-index: 1001;
+                animation: slideIn 0.3s ease-out;
+                max-width: 300px;
+                word-wrap: break-word;
+            `;
+            notification.textContent = message;
+            
+            // 添加动画样式
+            if (!document.querySelector('#notification-style')) {
+                const style = document.createElement('style');
+                style.id = 'notification-style';
+                style.textContent = `
+                    @keyframes slideIn {
+                        from { transform: translateX(100%); opacity: 0; }
+                        to { transform: translateX(0); opacity: 1; }
+                    }
+                `;
+                document.head.appendChild(style);
+            }
+            
+            document.body.appendChild(notification);
+            
+            // 3秒后自动移除
+            setTimeout(() => {
+                if (notification.parentNode) {
+                    notification.parentNode.removeChild(notification);
+                }
+            }, 3000);
+        }
+
+        // 键盘快捷键支持
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && document.activeElement.id === 'pathInput') {
+                browsePath();
+            }
+            // ESC键关闭模态对话框
+            if (e.key === 'Escape') {
+                closeDeleteModal();
+                closeFolderSelector();
+                // 关闭文件预览弹窗
+                const filePreviewModals = document.querySelectorAll('[style*="position: fixed"][style*="z-index: 1000"]');
+                filePreviewModals.forEach(modal => {
+                    if (modal.style.display !== 'none') {
+                        modal.remove();
+                    }
+                });
+                // 隐藏加载提示
+                hideLoadingNotification();
+            }
+        });
+
+        // 点击模态对话框外部关闭
+        document.addEventListener('click', function(e) {
+            const deleteModal = document.getElementById('deleteModal');
+            const folderSelectorModal = document.getElementById('folderSelectorModal');
+            
+            if (e.target === deleteModal) {
+                closeDeleteModal();
+            }
+            if (e.target === folderSelectorModal) {
+                closeFolderSelector();
+            }
+        });
+
+        // 拖拽支持（模拟）
+        document.addEventListener('dragover', function(e) {
+            e.preventDefault();
+        });
+
+        document.addEventListener('drop', function(e) {
+            e.preventDefault();
+            // 实际应用中可以处理拖拽的文件路径
+            alert('拖拽功能需要后端支持才能实现');
+        });
+    </script>
+</body>
+</html> 

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文件大小显示测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .test-item {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .test-item:last-child {
+            border-bottom: none;
+        }
+        .test-label {
+            font-weight: bold;
+            color: #333;
+        }
+        .test-value {
+            color: #666;
+            font-family: monospace;
+        }
+        .error {
+            color: #d32f2f;
+        }
+        .success {
+            color: #388e3c;
+        }
+        button {
+            background: #2196f3;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 10px 5px;
+        }
+        button:hover {
+            background: #1976d2;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 4px;
+            background: #f8f9fa;
+            border-left: 4px solid #2196f3;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1>🔍 文件大小显示测试</h1>
+        <p>这个页面用于测试文件大小格式化功能是否正常工作。</p>
+        
+        <button onclick="testFormatFileSize()">测试格式化函数</button>
+        <button onclick="testAPI()">测试API接口</button>
+        <button onclick="clearResults()">清除结果</button>
+        
+        <div id="results"></div>
+    </div>
+
+    <script>
+        // 复制前端的formatFileSize函数
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 B';
+            if (bytes === null || bytes === undefined) return '未知';
+            
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        function testFormatFileSize() {
+            const results = document.getElementById('results');
+            results.innerHTML = '<div class="result"><h3>📊 格式化函数测试结果</h3></div>';
+            
+            const testCases = [
+                { input: 0, expected: '0 B' },
+                { input: 1024, expected: '1 KB' },
+                { input: 1024 * 1024, expected: '1 MB' },
+                { input: 1024 * 1024 * 1024, expected: '1 GB' },
+                { input: null, expected: '未知' },
+                { input: undefined, expected: '未知' },
+                { input: 'invalid', expected: '未知' },
+                { input: -1, expected: '未知' },
+                { input: 500, expected: '500 B' },
+                { input: 1500, expected: '1.46 KB' }
+            ];
+            
+            testCases.forEach(testCase => {
+                const result = formatFileSize(testCase.input);
+                const isSuccess = result === testCase.expected;
+                const statusClass = isSuccess ? 'success' : 'error';
+                const statusIcon = isSuccess ? '✅' : '❌';
+                
+                const testItem = document.createElement('div');
+                testItem.className = 'test-item';
+                testItem.innerHTML = `
+                    <span class="test-label">${statusIcon} 输入: ${testCase.input}</span>
+                    <span class="test-value ${statusClass}">
+                        期望: ${testCase.expected} | 实际: ${result}
+                    </span>
+                `;
+                
+                results.appendChild(testItem);
+            });
+        }
+
+        function testAPI() {
+            const results = document.getElementById('results');
+            results.innerHTML = '<div class="result"><h3>🌐 API接口测试结果</h3><p>正在测试API...</p></div>';
+            
+            // 测试一个简单的路径
+            const testPath = 'C:\\';
+            
+            fetch(`/api/files?path=${encodeURIComponent(testPath)}`)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    results.innerHTML = `
+                        <div class="result">
+                            <h3>🌐 API接口测试结果</h3>
+                            <p><strong>状态:</strong> ✅ 成功</p>
+                            <p><strong>路径:</strong> ${data.path}</p>
+                            <p><strong>文件数量:</strong> ${data.items.length}</p>
+                            <h4>📁 文件列表（前10个）:</h4>
+                        </div>
+                    `;
+                    
+                    // 显示前10个文件的信息
+                    data.items.slice(0, 10).forEach(item => {
+                        const testItem = document.createElement('div');
+                        testItem.className = 'test-item';
+                        testItem.innerHTML = `
+                            <span class="test-label">${item.type === 'folder' ? '📁' : '📄'} ${item.name}</span>
+                            <span class="test-value">
+                                类型: ${item.type} | 大小: ${item.size || 'N/A'} | 扩展名: ${item.extension || 'N/A'}
+                            </span>
+                        `;
+                        results.appendChild(testItem);
+                    });
+                })
+                .catch(error => {
+                    results.innerHTML = `
+                        <div class="result">
+                            <h3>🌐 API接口测试结果</h3>
+                            <p><strong>状态:</strong> ❌ 失败</p>
+                            <p><strong>错误:</strong> ${error.message}</p>
+                            <p><strong>可能原因:</strong></p>
+                            <ul>
+                                <li>服务器未启动</li>
+                                <li>端口被占用</li>
+                                <li>路径权限不足</li>
+                            </ul>
+                        </div>
+                    `;
+                });
+        }
+
+        function clearResults() {
+            document.getElementById('results').innerHTML = '';
+        }
+
+        // 页面加载时自动测试格式化函数
+        window.onload = function() {
+            testFormatFileSize();
+        };
+    </script>
+</body>
+</html> 

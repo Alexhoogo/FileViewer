@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>删除功能测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-section {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .success { color: green; }
+        .error { color: red; }
+        .info { color: blue; }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            border: none;
+            border-radius: 4px;
+            background: #007bff;
+            color: white;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        input[type="text"] {
+            width: 300px;
+            padding: 8px;
+            margin: 5px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        pre {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>删除功能测试</h1>
+    
+    <div class="test-section">
+        <h2>1. 服务器连接测试</h2>
+        <button onclick="testServerConnection()">测试服务器连接</button>
+        <div id="connection-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>2. 删除API测试</h2>
+        <input type="text" id="testFilePath" placeholder="输入要测试删除的文件路径" value="C:\test.txt">
+        <button onclick="testDeleteAPI()">测试删除API</button>
+        <div id="delete-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>3. 错误处理测试</h2>
+        <button onclick="testErrorHandling()">测试错误处理</button>
+        <div id="error-result"></div>
+    </div>
+
+    <script>
+        function log(elementId, message, type = 'info') {
+            const element = document.getElementById(elementId);
+            const timestamp = new Date().toLocaleTimeString();
+            element.innerHTML += `<div class="${type}">[${timestamp}] ${message}</div>`;
+        }
+
+        function testServerConnection() {
+            const resultDiv = document.getElementById('connection-result');
+            resultDiv.innerHTML = '';
+            
+            log('connection-result', '测试服务器连接...', 'info');
+            
+            fetch('/api/system')
+                .then(response => {
+                    log('connection-result', `响应状态: ${response.status} ${response.statusText}`, 'info');
+                    if (response.ok) {
+                        log('connection-result', '✅ 服务器连接成功！', 'success');
+                        return response.json();
+                    } else {
+                        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                    }
+                })
+                .then(data => {
+                    log('connection-result', `系统信息: ${JSON.stringify(data, null, 2)}`, 'success');
+                })
+                .catch(error => {
+                    log('connection-result', `❌ 连接失败: ${error.message}`, 'error');
+                });
+        }
+
+        function testDeleteAPI() {
+            const resultDiv = document.getElementById('delete-result');
+            const filePath = document.getElementById('testFilePath').value;
+            resultDiv.innerHTML = '';
+            
+            if (!filePath) {
+                log('delete-result', '❌ 请输入文件路径', 'error');
+                return;
+            }
+            
+            log('delete-result', `测试删除文件: ${filePath}`, 'info');
+            
+            fetch(`/api/delete?path=${encodeURIComponent(filePath)}`, {
+                method: 'POST'
+            })
+            .then(response => {
+                log('delete-result', `响应状态: ${response.status} ${response.statusText}`, 'info');
+                
+                // 检查响应类型
+                const contentType = response.headers.get('content-type');
+                log('delete-result', `响应类型: ${contentType}`, 'info');
+                
+                if (!response.ok) {
+                    if (contentType && contentType.includes('application/json')) {
+                        return response.json().then(errorData => {
+                            throw new Error(errorData.error || `HTTP ${response.status}: ${response.statusText}`);
+                        });
+                    } else {
+                        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                    }
+                }
+                return response.json();
+            })
+            .then(data => {
+                log('delete-result', '✅ 删除API响应正常', 'success');
+                log('delete-result', `<pre>${JSON.stringify(data, null, 2)}</pre>`, 'success');
+            })
+            .catch(error => {
+                log('delete-result', `❌ 删除API测试失败: ${error.message}`, 'error');
+            });
+        }
+
+        function testErrorHandling() {
+            const resultDiv = document.getElementById('error-result');
+            resultDiv.innerHTML = '';
+            
+            log('error-result', '测试错误处理...', 'info');
+            
+            // 测试不存在的文件
+            fetch('/api/delete?path=C:\\ThisFileDoesNotExist.txt', {
+                method: 'POST'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    log('error-result', `✅ 错误处理正常: ${data.error}`, 'success');
+                } else {
+                    log('error-result', '❌ 错误处理异常', 'error');
+                }
+            })
+            .catch(error => {
+                log('error-result', `❌ 测试失败: ${error.message}`, 'error');
+            });
+        }
+
+        // 页面加载时自动测试连接
+        window.onload = function() {
+            setTimeout(testServerConnection, 1000);
+        };
+    </script>
+</body>
+</html> 
